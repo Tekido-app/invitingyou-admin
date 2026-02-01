@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { useDropzone } from "react-dropzone";
 import * as fabric from "fabric";
-import axios from "axios";
+import api from "../../services/api";
 import { getErrorMessage } from "../../utils/errorHandler";
 
 interface ImageUploaderProps {
@@ -37,20 +37,12 @@ export const ImageUploader = ({ canvas, onImageAdded }: ImageUploaderProps) => {
         const formData = new FormData();
         formData.append("image", file);
 
-        // Get token from localStorage
-        const token = localStorage.getItem("token");
-
-        // Upload to backend
-        const response = await axios.post(
-          `${import.meta.env.VITE_API_URL}/api/upload`,
-          formData,
-          {
-            headers: {
-              "Content-Type": "multipart/form-data",
-              Authorization: token ? `Bearer ${token}` : "",
-            },
-          }
-        );
+        // Upload to backend using api service (which includes admin_token automatically)
+        const response = await api.post("/api/upload", formData, {
+          headers: {
+            "Content-Type": "multipart/form-data",
+          },
+        });
 
         if (response.data.success && response.data.data.url) {
           const imageUrl = response.data.data.url;
@@ -131,10 +123,10 @@ export const ImageUploader = ({ canvas, onImageAdded }: ImageUploaderProps) => {
           isDragActive
             ? "border-blue-500 bg-blue-50"
             : uploading
-              ? "border-gray-300 bg-gray-50 cursor-wait"
-              : !canvas
-                ? "border-gray-200 bg-gray-50 cursor-not-allowed opacity-50"
-                : "border-gray-300 hover:border-blue-400 hover:bg-blue-50"
+            ? "border-gray-300 bg-gray-50 cursor-wait"
+            : !canvas
+            ? "border-gray-200 bg-gray-50 cursor-not-allowed opacity-50"
+            : "border-gray-300 hover:border-blue-400 hover:bg-blue-50"
         }`}
       >
         <input {...getInputProps()} />

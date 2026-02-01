@@ -31,10 +31,15 @@ export const AdminSidebar = () => {
       style={{ backgroundColor: "#1e293b" }}
     >
       <div className="p-6 border-b border-gray-700">
-        <h1 className="text-2xl font-bold" style={{ color: "#FF5B04" }}>
-          InvitingYou
-        </h1>
-        <p className="text-sm text-gray-400 mt-1">Admin Panel</p>
+        <div className="flex items-center gap-3">
+          <img src="/favicon.png" alt="Logo" className="w-8 h-8" />
+          <div>
+            <h1 className="text-xl font-serif font-bold tracking-tight text-white">
+              InvitingYou
+            </h1>
+            <p className="text-xs text-gray-400">Admin Panel</p>
+          </div>
+        </div>
       </div>
 
       {/* Navigation */}

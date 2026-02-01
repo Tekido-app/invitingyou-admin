@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as fabric from "fabric";
 
 interface FabricCanvasProps {
@@ -8,49 +8,44 @@ interface FabricCanvasProps {
 }
 
 /**
- * FabricCanvas Component - Stable fixed-size implementation
- * Uses fixed 600x800 canvas size for reliable IText editing
+ * FabricCanvas Component - Responsive with proper text editing
  */
 export const FabricCanvas = ({
   designData,
   onCanvasReady,
   onSelectionChange,
 }: FabricCanvasProps) => {
+  const containerRef = useRef<HTMLDivElement>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const fabricRef = useRef<fabric.Canvas | null>(null);
   const [isReady, setIsReady] = useState(false);
 
-  // Store callbacks in refs to avoid re-initialization loops
   const onCanvasReadyRef = useRef(onCanvasReady);
   const onSelectionChangeRef = useRef(onSelectionChange);
 
-  // Update refs when props change
   useEffect(() => {
     onCanvasReadyRef.current = onCanvasReady;
     onSelectionChangeRef.current = onSelectionChange;
   }, [onCanvasReady, onSelectionChange]);
 
-  // Fixed canvas dimensions
-  const CANVAS_WIDTH = 600;
-  const CANVAS_HEIGHT = 800;
+  // Canvas dimensions - design size
+  const BASE_WIDTH = 600;
+  const BASE_HEIGHT = 800;
 
-  // Initialize Fabric.js canvas - runs only once
+  // Initialize canvas
   useEffect(() => {
     const wrapper = wrapperRef.current;
-    if (!wrapper || fabricRef.current) return;
+    const container = containerRef.current;
+    if (!wrapper || !container || fabricRef.current) return;
 
-    // Create canvas element
     const canvasEl = document.createElement("canvas");
-    canvasEl.width = CANVAS_WIDTH;
-    canvasEl.height = CANVAS_HEIGHT;
-    canvasEl.style.display = "block";
     wrapper.appendChild(canvasEl);
 
     const initTimer = setTimeout(() => {
       try {
         const canvas = new fabric.Canvas(canvasEl, {
-          width: CANVAS_WIDTH,
-          height: CANVAS_HEIGHT,
+          width: BASE_WIDTH,
+          height: BASE_HEIGHT,
           backgroundColor: "#ffffff",
           selection: true,
           preserveObjectStacking: true,
@@ -58,7 +53,7 @@ export const FabricCanvas = ({
 
         fabricRef.current = canvas;
 
-        // Selection handlers - use refs to get latest callbacks
+        // Selection handlers
         canvas.on("selection:created", (e) => {
           onSelectionChangeRef.current?.(e.selected?.[0] || null);
         });
@@ -69,8 +64,44 @@ export const FabricCanvas = ({
           onSelectionChangeRef.current?.(null);
         });
 
+        // Object modification handlers
+        canvas.on("object:modified", () => {
+          canvas.requestRenderAll();
+        });
+
+        // Scale canvas to fit container
+        const resizeCanvas = () => {
+          if (!container) return;
+
+          const containerWidth = container.clientWidth;
+          const containerHeight = container.clientHeight;
+
+          const scaleX = (containerWidth - 40) / BASE_WIDTH;
+          const scaleY = (containerHeight - 40) / BASE_HEIGHT;
+          const scale = Math.min(scaleX, scaleY, 1);
+
+          const width = Math.round(BASE_WIDTH * scale);
+          const height = Math.round(BASE_HEIGHT * scale);
+
+          // Update wrapper size
+          wrapper.style.width = `${width}px`;
+          wrapper.style.height = `${height}px`;
+
+          // Set canvas dimensions and zoom
+          canvas.setDimensions({ width, height });
+          canvas.setZoom(scale);
+          canvas.requestRenderAll();
+        };
+
+        resizeCanvas();
+        window.addEventListener("resize", resizeCanvas);
+
         setIsReady(true);
         onCanvasReadyRef.current?.(canvas);
+
+        return () => {
+          window.removeEventListener("resize", resizeCanvas);
+        };
       } catch (err) {
         console.error("Failed to initialize Fabric canvas:", err);
       }
@@ -87,7 +118,7 @@ export const FabricCanvas = ({
       }
       setIsReady(false);
     };
-  }, []); // Empty deps - only run once
+  }, []);
 
   // Load design data
   const loadedRef = useRef(false);
@@ -103,6 +134,9 @@ export const FabricCanvas = ({
     canvas
       .loadFromJSON(designData)
       .then(() => {
+        canvas.getObjects().forEach((obj) => {
+          obj.setCoords();
+        });
         canvas.requestRenderAll();
       })
       .catch((err: Error) => {
@@ -111,23 +145,17 @@ export const FabricCanvas = ({
   }, [designData, isReady]);
 
   return (
-    <div className="w-full h-full bg-gray-200 flex items-center justify-center overflow-auto">
-      {/* Loading spinner */}
+    <div
+      ref={containerRef}
+      className="w-full h-full bg-gray-100 flex items-center justify-center overflow-hidden"
+    >
       {!isReady && (
         <div className="absolute flex items-center justify-center z-10">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600" />
         </div>
       )}
 
-      {/* Canvas wrapper - fixed size */}
-      <div
-        ref={wrapperRef}
-        className="bg-white shadow-lg flex-shrink-0"
-        style={{
-          width: CANVAS_WIDTH,
-          height: CANVAS_HEIGHT,
-        }}
-      />
+      <div ref={wrapperRef} className="bg-white shadow-xl" />
     </div>
   );
 };

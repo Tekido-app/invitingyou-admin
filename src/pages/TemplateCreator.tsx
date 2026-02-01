@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { FabricCanvas } from "../components/editor/FabricCanvas";
 import {
@@ -9,6 +9,7 @@ import {
   Type,
   Palette,
   Sticker,
+  Layers,
 } from "lucide-react";
 import * as fabric from "fabric";
 import api from "../services/api";
@@ -16,6 +17,7 @@ import {
   TextModule,
   BackgroundModule,
   StickersModule,
+  LayersModule,
 } from "../components/editor/modules";
 import { ImageUploader } from "../components/editor/ImageUploader";
 import { ColorPicker } from "../components/editor/ColorPicker";
@@ -23,7 +25,7 @@ import { TextToolbar } from "../components/editor/TextToolbar";
 import type { ObjectProperties } from "../types/fabric";
 import { getErrorMessage } from "../utils/errorHandler";
 
-type ModuleType = "background" | "text" | "images" | "stickers";
+type ModuleType = "background" | "text" | "images" | "stickers" | "layers";
 
 interface Category {
   _id: string;
@@ -34,6 +36,7 @@ interface Category {
 
 export const TemplateCreator = () => {
   const navigate = useNavigate();
+  const { templateId } = useParams<{ templateId: string }>();
   const queryClient = useQueryClient();
   const [canvas, setCanvas] = useState<fabric.Canvas | null>(null);
   const [templateName, setTemplateName] = useState("");
@@ -44,9 +47,10 @@ export const TemplateCreator = () => {
   const [selectedObject, setSelectedObject] =
     useState<fabric.FabricObject | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [isLoadingTemplate, setIsLoadingTemplate] = useState(false);
+  const [templateData, setTemplateData] = useState<any>(null);
 
   const [activeModule, setActiveModule] = useState<ModuleType>("background");
-  const [zoom, setZoom] = useState(0.85); // Added Zoom State
   const [saveStatus, setSaveStatus] = useState<
     "idle" | "saving" | "saved" | "error"
   >("idle");
@@ -54,6 +58,34 @@ export const TemplateCreator = () => {
   const [historyStep, setHistoryStep] = useState<number>(-1);
   const processingRef = useRef(false);
   const [categories, setCategories] = useState<Category[]>([]);
+
+  // Fetch template data if editing
+  useEffect(() => {
+    const fetchTemplate = async () => {
+      if (!templateId) return;
+
+      setIsLoadingTemplate(true);
+      try {
+        const response = await api.get(`/api/admin/templates/${templateId}`);
+        if (response.data.success && response.data.data) {
+          const template = response.data.data;
+          setTemplateData(template.designData);
+          setTemplateName(template.name);
+          setCategory(template.category);
+          setSubcategory(template.subcategory || "");
+          setStyle(template.style || "");
+          setIsPremium(template.isPremium || false);
+        }
+      } catch (error) {
+        console.error("Error fetching template:", error);
+        alert("Failed to load template");
+      } finally {
+        setIsLoadingTemplate(false);
+      }
+    };
+
+    fetchTemplate();
+  }, [templateId]);
 
   // Fetch categories from API
   useEffect(() => {
@@ -174,11 +206,14 @@ export const TemplateCreator = () => {
       if (subcategory) payload.subcategory = subcategory;
       if (style) payload.style = style;
 
-      const response = await api.post("/api/templates", payload);
+      // Update existing template or create new one
+      const response = templateId
+        ? await api.put(`/api/admin/templates/${templateId}`, payload)
+        : await api.post("/api/templates", payload);
 
       if (response.data.success) {
         setSaveStatus("saved");
-        await queryClient.invalidateQueries({ queryKey: ["templates"] });
+        await queryClient.invalidateQueries({ queryKey: ["admin-templates"] });
         setTimeout(() => {
           navigate("/templates");
         }, 1500);
@@ -230,24 +265,24 @@ export const TemplateCreator = () => {
   };
 
   return (
-    <div className="h-screen bg-gray-100 flex flex-col overflow-hidden">
-      {/* Header */}
-      <div className="bg-white border-b border-gray-200 shrink-0">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16">
+    <div className="h-screen flex flex-col bg-gray-100 overflow-hidden">
+      {/* Header - Fixed Height (64px) */}
+      <div className="h-16 bg-white border-b border-gray-100 shrink-0 z-10 relative">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-full">
           <div className="flex items-center justify-between h-full">
-            <div className="flex items-center gap-4">
+            <div className="flex items-center space-x-4">
               <button
                 onClick={() => navigate("/templates")}
-                className="p-2 hover:bg-gray-100 rounded-sm transition-colors"
+                className="text-neutral-500 hover:text-brand-black transition-colors"
                 title="Back to Templates"
               >
                 <ArrowLeft className="w-6 h-6" />
               </button>
               <div>
-                <h1 className="text-xl font-bold text-brand-mirage">
+                <h1 className="text-xl font-bold text-brand-black">
                   Template Creator
                 </h1>
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-neutral-500">
                   Design a new invitation template
                 </p>
               </div>
@@ -263,10 +298,10 @@ export const TemplateCreator = () => {
         </div>
       </div>
 
-      {/* Main Content */}
+      {/* Main Layout - Full screen flex */}
       <div className="flex-1 flex overflow-hidden">
         {/* Left Sidebar - Settings & Tools */}
-        <div className="w-80 bg-[#1e1e1e] border-r border-[#333] flex flex-col overflow-y-auto custom-scrollbar text-white shrink-0">
+        <div className="w-80 bg-[#1e1e1e] border-r border-[#333] flex flex-col z-10 shrink-0 h-full overflow-y-auto custom-scrollbar text-white">
           <div className="p-4 space-y-6">
             {/* Template Info */}
             <div>
@@ -500,6 +535,17 @@ export const TemplateCreator = () => {
                   <Sticker className="w-5 h-5" />
                   <span className="font-medium">Stickers</span>
                 </button>
+                <button
+                  onClick={() => setActiveModule("layers")}
+                  className={`w-full flex items-center gap-3 px-4 py-3 rounded-sm transition-colors ${
+                    activeModule === "layers"
+                      ? "bg-brand-orange text-white"
+                      : "bg-white/10 text-gray-300 hover:bg-white/20"
+                  }`}
+                >
+                  <Layers className="w-5 h-5" />
+                  <span className="font-medium">Layers</span>
+                </button>
               </div>
             </div>
 
@@ -529,6 +575,12 @@ export const TemplateCreator = () => {
                 <StickersModule
                   canvas={canvas}
                   onStickerAdded={() => canvas && saveHistory(canvas)}
+                />
+              )}
+              {activeModule === "layers" && (
+                <LayersModule
+                  canvas={canvas}
+                  onLayerChange={() => canvas && saveHistory(canvas)}
                 />
               )}
             </div>
@@ -576,41 +628,26 @@ export const TemplateCreator = () => {
           </div>
         </div>
 
-        {/* Canvas Area */}
-        <div className="flex-1 bg-brand-cream relative overflow-hidden flex flex-col items-center justify-center bg-[radial-gradient(#d4af37_1px,transparent_1px)] [background-size:16px_16px]">
-          <div
-            className="relative shadow-2xl rounded-sm overflow-hidden bg-white ring-1 ring-black/5 origin-center transition-transform duration-200"
-            style={{ transform: `scale(${zoom})` }}
-          >
-            <FabricCanvas
-              designData={undefined}
-              onCanvasReady={handleCanvasReady}
-              onSelectionChange={handleSelectionChange}
-            />
-          </div>
-
-          {/* Zoom Controls */}
-          <div className="absolute bottom-6 left-1/2 -translate-x-1/2 bg-white/90 backdrop-blur shadow-lg rounded-full px-4 py-2 flex items-center gap-4 z-50">
-            <button
-              onClick={() => setZoom((z) => Math.max(0.5, z - 0.1))}
-              className="hover:text-brand-orange transition-colors"
-            >
-              -
-            </button>
-            <span className="text-xs font-mono w-12 text-center">
-              {Math.round(zoom * 100)}%
-            </span>
-            <button
-              onClick={() => setZoom((z) => Math.min(1.5, z + 0.1))}
-              className="hover:text-brand-orange transition-colors"
-            >
-              +
-            </button>
-          </div>
+        {/* Center Canvas Area */}
+        <div className="flex-1 bg-brand-cream relative overflow-hidden flex flex-col items-center justify-center p-8 bg-[radial-gradient(#d4af37_1px,transparent_1px)] [background-size:16px_16px]">
+          {isLoadingTemplate ? (
+            <div className="flex flex-col items-center justify-center">
+              <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-brand-orange mb-4"></div>
+              <p className="text-gray-600">Loading template...</p>
+            </div>
+          ) : (
+            <div className="relative shadow-2xl rounded-sm overflow-hidden bg-white ring-1 ring-black/5">
+              <FabricCanvas
+                designData={templateData}
+                onCanvasReady={handleCanvasReady}
+                onSelectionChange={handleSelectionChange}
+              />
+            </div>
+          )}
         </div>
 
         {/* Right Sidebar - Properties */}
-        <div className="w-80 bg-[#1e1e1e] border-l border-[#333] flex flex-col overflow-y-auto custom-scrollbar text-white shrink-0 h-full">
+        <div className="w-80 bg-[#1e1e1e] border-l border-[#333] flex flex-col z-2 shrink-0 h-full overflow-y-auto custom-scrollbar text-white">
           <div className="p-4 space-y-6">
             <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-4">
               Properties

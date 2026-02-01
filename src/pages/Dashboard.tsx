@@ -1,10 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
 import { Users, FileText, Calendar, TrendingUp } from "lucide-react";
 import api from "../services/api";
 import type { DashboardStats } from "../types";
 import { AdminLayout } from "../components/layout/AdminLayout";
 
 export const Dashboard = () => {
+  const navigate = useNavigate();
+
   const { data: stats, isLoading } = useQuery({
     queryKey: ["admin-stats"],
     queryFn: async () => {
@@ -92,15 +95,22 @@ export const Dashboard = () => {
           </h2>
           <div className="space-y-3">
             <button
-              className="w-full text-left px-4 py-3 text-white rounded-lg transition-all"
+              onClick={() => navigate("/templates/create")}
+              className="w-full text-left px-4 py-3 text-white rounded-lg transition-all hover:opacity-90"
               style={{ backgroundColor: "#FF5B04" }}
             >
               + Create New Template
             </button>
-            <button className="w-full text-left px-4 py-3 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-all">
+            <button
+              onClick={() => navigate("/categories")}
+              className="w-full text-left px-4 py-3 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-all"
+            >
               + Add New Category
             </button>
-            <button className="w-full text-left px-4 py-3 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-all">
+            <button
+              onClick={() => navigate("/analytics")}
+              className="w-full text-left px-4 py-3 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-all"
+            >
               📊 View Analytics
             </button>
           </div>

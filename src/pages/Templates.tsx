@@ -11,6 +11,7 @@ import {
   Edit,
   CheckCircle,
   XCircle,
+  X,
 } from "lucide-react";
 import api from "../services/api";
 import type { Template } from "../types";
@@ -19,6 +20,7 @@ export const Templates = () => {
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState("");
   const [filterCategory, setFilterCategory] = useState("all");
+  const [previewTemplate, setPreviewTemplate] = useState<Template | null>(null);
   const queryClient = useQueryClient();
 
   // Fetch templates
@@ -159,14 +161,18 @@ export const Templates = () => {
       render: (template: Template) => (
         <div className="flex items-center gap-2">
           <button
+            onClick={() => setPreviewTemplate(template)}
             className="p-1 text-blue-600 hover:bg-blue-50 rounded"
-            title="View"
+            title="View Template"
           >
             <Eye className="w-4 h-4" />
           </button>
           <button
+            onClick={() => {
+              navigate(`/templates/edit/${template._id}`);
+            }}
             className="p-1 text-gray-600 hover:bg-gray-50 rounded"
-            title="Edit"
+            title="Edit Template"
           >
             <Edit className="w-4 h-4" />
           </button>
@@ -262,6 +268,73 @@ export const Templates = () => {
         isLoading={isLoading}
         emptyMessage="No templates found. Create your first template to get started!"
       />
+
+      {/* Preview Modal */}
+      {previewTemplate && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg max-w-2xl w-full max-h-[90vh] overflow-auto">
+            <div className="sticky top-0 bg-white border-b border-gray-200 p-4 flex items-center justify-between">
+              <div>
+                <h3 className="text-lg font-bold text-gray-900">
+                  {previewTemplate.name}
+                </h3>
+                <p className="text-sm text-gray-500 capitalize">
+                  {previewTemplate.category}
+                  {previewTemplate.subcategory &&
+                    ` • ${previewTemplate.subcategory}`}
+                  {previewTemplate.style && ` • ${previewTemplate.style}`}
+                </p>
+              </div>
+              <button
+                onClick={() => setPreviewTemplate(null)}
+                className="p-2 hover:bg-gray-100 rounded-full transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-6">
+              <img
+                src={previewTemplate.thumbnail}
+                alt={previewTemplate.name}
+                className="w-full rounded-lg shadow-lg"
+              />
+              <div className="mt-4 flex items-center gap-2">
+                <span
+                  className={`px-3 py-1 text-sm font-medium rounded ${
+                    previewTemplate.isPremium
+                      ? "bg-yellow-100 text-yellow-800"
+                      : "bg-green-100 text-green-800"
+                  }`}
+                >
+                  {previewTemplate.isPremium ? "Premium" : "Free"}
+                </span>
+                <span
+                  className={`px-3 py-1 text-sm font-medium rounded ${
+                    previewTemplate.isPublished
+                      ? "bg-green-100 text-green-800"
+                      : "bg-gray-100 text-gray-800"
+                  }`}
+                >
+                  {previewTemplate.isPublished ? "Published" : "Draft"}
+                </span>
+              </div>
+              {previewTemplate.features &&
+                previewTemplate.features.length > 0 && (
+                  <div className="mt-4">
+                    <h4 className="font-semibold text-gray-900 mb-2">
+                      Features:
+                    </h4>
+                    <ul className="list-disc list-inside text-sm text-gray-600 space-y-1">
+                      {previewTemplate.features.map((feature, index) => (
+                        <li key={index}>{feature}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+            </div>
+          </div>
+        </div>
+      )}
     </AdminLayout>
   );
 };

@@ -53,6 +53,14 @@ function App() {
               }
             />
             <Route
+              path="/templates/edit/:templateId"
+              element={
+                <AdminRoute>
+                  <TemplateCreator />
+                </AdminRoute>
+              }
+            />
+            <Route
               path="/categories"
               element={
                 <AdminRoute>
